@@ -1,0 +1,51 @@
+# Vỏ cửa sổ, khay hệ thống và đọc ghi tệp của Markdown Editor.
+# Dòng `version` dưới đây là nguồn duy nhất của số phiên bản.
+[package]
+name = "doc-markdown"
+version = "1.0.2"
+edition = "2021"
+license = "MIT"
+authors = ["Nguyễn Duy Tùng (duytung.vn)"]
+description = "Markdown Editor"
+publish = false
+
+[[bin]]
+name = "DocMarkdown"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+winreg = "0.55"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Dựng thử nhanh khi đang sửa, không dùng để đóng gói.
+[profile.release-nhanh]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

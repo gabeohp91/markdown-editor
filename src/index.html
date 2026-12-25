@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Markdown Editor</title>
+<link rel="stylesheet" href="./kieu.css">
+</head>
+<body data-che-do="doc">
+<header id="tieu-de" data-tauri-drag-region>
+  <button id="nut-muc-luc" class="nut" title="Mục lục (Ctrl+Shift+O)"></button>
+  <div id="cac-the" role="tablist" data-tauri-drag-region></div>
+  <button id="nut-them" class="nut" title="Mở tệp (Ctrl+O)"></button>
+  <div class="keo" data-tauri-drag-region></div>
+  <div id="che-do" role="radiogroup" aria-label="Chế độ xem">
+    <button role="radio" data-cd="doc" title="Chỉ đọc (Ctrl+1)">Đọc</button>
+    <button role="radio" data-cd="soan" title="Soạn thảo như Word (Ctrl+2)">Soạn</button>
+    <button role="radio" data-cd="song" title="Mã nguồn và bản định dạng cạnh nhau (Ctrl+3)">Song song</button>
+    <button role="radio" data-cd="ma" title="Chỉ mã nguồn (Ctrl+4)">Mã</button>
+  </div>
+  <button id="nut-tim" class="nut" title="Tìm (Ctrl+F)"></button>
+  <button id="nut-them-nua" class="nut" title="Tuỳ chọn"></button>
+  <div id="nut-cua"><button id="thu" title="Thu nhỏ"></button><button id="phong" title="Phóng to"></button><button id="dong" title="Đóng về khay hệ thống"></button></div>
+</header>
+<div id="thanh" role="toolbar" aria-label="Định dạng"></div>
+<div id="bao"></div>
+<main>
+  <nav id="muc-luc" aria-label="Mục lục"></nav>
+  <section id="khung-ma"></section>
+  <div id="vach" role="separator" aria-orientation="vertical"></div>
+  <section id="khung-soan"><div id="giay"></div></section>
+  <section id="chao"></section>
+  <div id="tim" hidden></div>
+</main>
+<footer id="chan"><span id="ch-duong"></span><span class="keo"></span><span id="ch-so"></span><span id="ch-luu"></span></footer>
+<div id="noi"></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
