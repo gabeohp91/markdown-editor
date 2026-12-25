@@ -77,6 +77,10 @@ fn mo(app: &AppHandle, tep: Vec<String>) {
             .decorations(false)
             .shadow(true)
             .visible(false);
+        // Có sẵn từ lúc nạp trang để không nháy màu khác khi mở.
+        if let Some(m) = mau_may() {
+            b = b.initialization_script(format!("window.__MAU_MAY = \"{m}\";"));
+        }
         if let Some(d) = thu() {
             let cong = std::env::var("DOCMD_CONG").unwrap_or_else(|_| "9333".into());
             b = b.focused(false).data_directory(d).additional_browser_args(&format!(
@@ -185,6 +189,17 @@ fn phien_ban() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// Màu nhấn người dùng chọn trong Windows (Cài đặt → Cá nhân hoá → Màu). Registry ghi theo thứ tự ABGR.
+#[tauri::command]
+fn mau_may() -> Option<String> {
+    let v: u32 = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        .open_subkey(r"Software\Microsoft\Windows\DWM")
+        .and_then(|k| k.get_value("AccentColor"))
+        .ok()?;
+    let [r, g, b, _] = v.to_le_bytes();
+    Some(format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
 fn lenh_run() -> String {
     format!("\"{}\" --nen", std::env::current_exe().unwrap_or_default().display())
 }
@@ -270,7 +285,8 @@ fn main() {
             chon_mo,
             chon_luu,
             chon_anh,
-            phien_ban
+            phien_ban,
+            mau_may
         ])
         .on_window_event(|w, e| {
             if let WindowEvent::CloseRequested { api, .. } = e {

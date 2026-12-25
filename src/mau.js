@@ -26,6 +26,9 @@ export const goc = {
   toi: { ban: "#17151d", giay: "#211e29", "nen-phu": "#2a2734", chu: "#e7e3ef", "chu-mo": "#a19bb1", vien: "#35313f", "vien-dam": "#4b4658", nhan: "#b99cf5", "nhan-nhat": "#3a3052", "tren-nhan": "#1d1730", "lien-ket": "#a8a5ff", "dau-md": "#766f88", chon: "#4b3d72" },
 };
 
+/** Màu thật của lựa chọn: "may" là màu nhấn của Windows, không đọc được thì về mực tím. */
+export const mauThat = (mau) => (mau === "may" ? (globalThis.__MAU_MAY || TIM) : mau);
+
 /** Trả { biến: màu } cho một chủ đề; null nghĩa là dùng nguyên bộ gốc. */
 export function boMau(mau, cd) {
   if (!/^#[0-9a-f]{6}$/i.test(mau || "") || mau.toLowerCase() === TIM) return null;

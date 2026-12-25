@@ -1,5 +1,11 @@
 # Nhật ký phát hành
 
+## 1.2.0 — 2026-12-25
+
+Thêm:
+- Màu chủ đạo mặc định theo màu nhấn của Windows, và đổi theo khi bạn đổi màu trong Cài đặt Windows. Màu bạn đã tự chọn được giữ nguyên.
+- Ô "Theo Windows" trong menu … → Màu chủ đạo.
+
 ## 1.1.0 — 2026-12-25
 
 Thêm:

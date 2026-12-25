@@ -2,7 +2,7 @@
 import { goi } from "./cau.js";
 import { lenh, schema, dangO } from "./soan.js";
 import * as app from "./main.js";
-import { mau_san } from "./mau.js";
+import { mau_san, mauThat } from "./mau.js";
 const tho = import.meta.glob(["../node_modules/lucide-static/icons/{x,plus,minus,square,search,ellipsis,table-of-contents,chevron-up,chevron-down,undo-2,redo-2,bold,italic,underline,strikethrough,highlighter,baseline,code,remove-formatting,list,list-ordered,list-todo,list-indent-increase,list-indent-decrease,text-quote,link,image,table,square-code,sigma,message-square-warning,text-align-start,text-align-center,text-align-end,trash-2,folder-open,save,copy,book-open}.svg"], { query: "?raw", import: "default", eager: true });
 const kho = Object.fromEntries(Object.entries(tho).map(([k, v]) => [k.split("/").pop().slice(0, -4), v.replace(/<!--.*?-->/s, "").replace(/\s*class="[^"]*"/, "").trim()]));
 export const hinh = (t) => kho[t] || "";
@@ -74,9 +74,9 @@ export function moMenu(canh) {
   const [a, m, b] = co.querySelectorAll("button"); const ve = () => (m.textContent = `${Math.round((cd.co / 16.5) * 100)}%`); ve(); a.onclick = () => { viec.doiCo(-1); ve(); }; b.onclick = () => { viec.doiCo(1); ve(); }; m.onclick = () => { viec.doiCo(0); ve(); };
   const nhan = document.createElement("div"); nhan.className = "dong-chon"; nhan.append(Object.assign(document.createElement("span"), { textContent: "Màu chủ đạo" }));
   const o_nhan = document.createElement("div"); o_nhan.className = "o-nhan"; nhan.append(o_nhan);
-  const tu_chon = document.createElement("input"); tu_chon.type = "color"; tu_chon.title = "Màu tự chọn"; tu_chon.setAttribute("aria-label", "Màu tự chọn"); tu_chon.value = cd.mau;
+  const tu_chon = document.createElement("input"); tu_chon.type = "color"; tu_chon.title = "Màu tự chọn"; tu_chon.setAttribute("aria-label", "Màu tự chọn"); tu_chon.value = mauThat(cd.mau);
   const ve_nhan = () => { let co = false; for (const x of o_nhan.children) { const b = x.dataset.mau === cd.mau; if (x !== tu_chon) x.classList.toggle("bat", b); co ||= b; } tu_chon.classList.toggle("bat", !co); };
-  for (const [m, ten] of mau_san) { const b = document.createElement("button"); b.dataset.mau = m; b.title = ten; b.setAttribute("aria-label", ten); b.style.background = m; b.onclick = () => { apDung({ mau: m }); tu_chon.value = m; ve_nhan(); }; o_nhan.append(b); }
+  for (const [m, ten] of [["may", "Theo Windows"], ...mau_san]) { const b = document.createElement("button"); b.dataset.mau = m; b.title = ten; b.setAttribute("aria-label", ten); b.style.background = mauThat(m); if (m === "may") b.className = "theo-may"; b.onclick = () => { apDung({ mau: m }); tu_chon.value = mauThat(m); ve_nhan(); }; o_nhan.append(b); }
   tu_chon.oninput = () => { apDung({ mau: tu_chon.value }); ve_nhan(); }; o_nhan.append(tu_chon); ve_nhan();
   const hr = () => document.createElement("hr"), c = viec.co();
   bangNoi(canh, muc("Tệp mới", viec.tepMoi, "Ctrl+N"), muc("Mở tệp…", viec.chonMo, "Ctrl+O"),

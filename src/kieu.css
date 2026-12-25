@@ -224,6 +224,7 @@ body[data-che-do="soan"] .trang > p:only-child:has(> br:only-child)::before { co
 /* màu chủ đạo trong menu */
 .dong-chon > .o-nhan { background: none; padding: 0; gap: 5px; } .dong-chon .o-nhan > * { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px #0002; flex: none; }
 .dong-chon .o-nhan > .bat { box-shadow: 0 0 0 2px var(--giay), 0 0 0 4px var(--chu); }
+.dong-chon .o-nhan > .theo-may { display: grid; place-items: center; } .theo-may::after { content: ""; width: 9px; height: 9px; background: conic-gradient(#fff 0 0) 0 0 / 4px 4px no-repeat, conic-gradient(#fff 0 0) 100% 0 / 4px 4px no-repeat, conic-gradient(#fff 0 0) 0 100% / 4px 4px no-repeat, conic-gradient(#fff 0 0) 100% 100% / 4px 4px no-repeat; }
 .o-nhan input[type="color"] { appearance: none; overflow: hidden; background: conic-gradient(#d33, #cc3, #3a3, #3bb, #36c, #b3b, #d33); } .o-nhan input::-webkit-color-swatch-wrapper { padding: 5px; } .o-nhan input::-webkit-color-swatch { border: 1.5px solid #fff; border-radius: 50%; }
 #ch-loi { color: var(--le); font-size: 12px; white-space: nowrap; } #ch-loi:hover { text-decoration: underline; }
 

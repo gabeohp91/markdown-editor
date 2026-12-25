@@ -39,7 +39,7 @@ Markdown Editor là ứng dụng Windows để mở tệp `.md` và `.mdx`: mộ
 - Màu chữ, tô nền, gạch chân, ảnh dán từ bộ nhớ tạm (cất vào thư mục `images` cạnh tệp).
 - Mở nhiều tệp bằng thẻ; tự cập nhật khi chương trình khác sửa tệp, và hỏi trước khi ghi đè.
 - Mở, soạn và lưu tệp `.mdx`: thành phần hiện thành khung có nội dung bên trong, mã JavaScript không bao giờ được chạy.
-- Giao diện sáng, tối; chọn được màu chủ đạo; phông có chân hoặc không chân.
+- Giao diện sáng, tối và màu chủ đạo theo Windows, hoặc tự chọn; phông có chân hoặc không chân.
 - Nằm ở khay hệ thống, có thể khởi động cùng Windows.
 
 ### Cài và dùng
@@ -101,7 +101,7 @@ Markdown Editor is a Windows app for `.md` and `.mdx` files: a single executable
 - Text colour, highlight, underline, images pasted from the clipboard (saved to an `images` folder next to the file).
 - Tabs; files changed by another program are reloaded, and you are asked before anything is overwritten.
 - Open, edit and save `.mdx` files: components appear as frames showing their content, and JavaScript is never executed.
-- Light and dark themes, a choice of accent colour, serif or sans-serif text.
+- Light or dark theme and accent colour follow Windows, or pick your own; serif or sans-serif text.
 - Lives in the system tray and can start with Windows.
 
 ### Install and use

@@ -1,14 +1,16 @@
 // Markdown Editor: thẻ tệp, bốn chế độ xem, đồng bộ hai khung, lưu tệp.
 import { goi, nghe, cua, nghe_tha, thuMuc, tenTep, tuongDoi } from "./cau.js";
 import { phanTich, thanhChu, chuyenNho, thoiQuen, napMdx, loiMdx, mdxRaChu } from "./md.js";
-import { boMau, goc as bo_goc } from "./mau.js";
+import { boMau, mauThat, TIM, goc as bo_goc } from "./mau.js";
 import { taoTrangThai, taoKhung, dangO, lenh, khoaTim, schema, TextSelection } from "./soan.js";
 import { taoTrangThaiMa, taoKhungMa, datChu, tu, undo, redo, openSearchPanel } from "./ma.js";
 import { dungThanh, veThanh, moMenu, hop, mach, hinh, menuChen } from "./noi.js";
 
 const $ = (s) => document.querySelector(s);
 const luuTru = { doc: (k, m) => { try { return JSON.parse(localStorage.getItem(k)) ?? m; } catch { return m; } }, ghi: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
-export const cd = { chu_de: "may", mau: "#5f3dab", phong: "khong", co: 16.5, rong: "47rem", muc_luc: true, tu_luu: false, chia: 48, ...luuTru.doc("cai_dat", {}) };
+export const cd = { chu_de: "may", mau: "may", phong: "khong", co: 16.5, rong: "47rem", muc_luc: true, tu_luu: false, chia: 48, ...luuTru.doc("cai_dat", {}) };
+// Bản 1.1 trở về trước luôn ghi mực tím dù người dùng chưa chọn màu: chuyển một lần sang màu của Windows.
+if (!cd.ban) { cd.ban = 2; if (cd.mau === TIM) cd.mau = "may"; }
 
 let the = [], dang = null, che_do = "doc", so = 0;
 let ma, soan, dau = [], hen = 0, lech = false, doi_the = false;
@@ -384,12 +386,14 @@ export function apDung(doi = {}) {
   Object.assign(cd, doi); luuTru.ghi("cai_dat", cd);
   const r = document.documentElement, cu = r.dataset.chuDe + r.style.getPropertyValue("--nhan");
   r.dataset.chuDe = cd.chu_de === "may" ? (toi_may.matches ? "toi" : "sang") : cd.chu_de;
-  const bo = boMau(cd.mau, r.dataset.chuDe) || {}; for (const k of Object.keys(bo_goc.toi)) if (bo[k]) r.style.setProperty(`--${k}`, bo[k]); else r.style.removeProperty(`--${k}`);
+  const bo = boMau(mauThat(cd.mau), r.dataset.chuDe) || {}; for (const k of Object.keys(bo_goc.toi)) if (bo[k]) r.style.setProperty(`--${k}`, bo[k]); else r.style.removeProperty(`--${k}`);
   r.dataset.phong = cd.phong; r.style.setProperty("--co", `${cd.co}px`); r.style.setProperty("--rong", cd.rong); r.style.setProperty("--chia", `${cd.chia}%`);
   if (soan && cu !== r.dataset.chuDe + r.style.getPropertyValue("--nhan")) soan.dom.querySelectorAll(".khoi-ma[data-lang=mermaid]").forEach((d) => { const p = soan.posAtDOM(d, 0); const n = soan.state.doc.nodeAt(p - 1); d.pmViewDesc?.spec?.ve?.(n); });
   if (soan && dang) phu();
 }
 toi_may.onchange = () => apDung();
+// Đổi màu nhấn trong Cài đặt Windows rồi quay lại cửa sổ này thì màu theo ngay.
+addEventListener("focus", async () => { const m = cd.mau === "may" && (await goi("mau_may")); if (m && m !== window.__MAU_MAY) { window.__MAU_MAY = m; apDung(); } });
 const doiCo = (d) => apDung({ co: Math.min(28, Math.max(11, d ? cd.co + d : 16.5)) });
 export const viec = {
   luu: () => luu(), luuThanh: () => luu(dang, true), chonMo, tepMoi, in: () => { if (che_do === "ma") datCheDo("doc"); setTimeout(() => window.print(), 80); },

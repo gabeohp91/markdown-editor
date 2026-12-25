@@ -8,10 +8,11 @@ const tr = await chromium.launch({ channel: "msedge", headless: true });
 const nguon = readFileSync(join(mau, "mau_thu.md"), "utf8").replace(/\r\n/g, "\n"), nguon_mdx = readFileSync(join(mau, "mau_thu.mdx"), "utf8").replace(/\r\n/g, "\n"); let dat = 0, hong = 0;
 const la = (ten, a, b = true) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x === y) dat++; else { hong++; console.log(`HỎNG ${ten}\n   có : ${x?.slice(0, 500)}\n   cần: ${y?.slice(0, 500)}`); } };
 const khac = (a, b) => { const x = a.split("\n"), y = b.split("\n"); let i = 0, j = 0; while (i < x.length && i < y.length && x[i] === y[i]) i++; while (j < x.length - i && j < y.length - i && x.at(-1 - j) === y.at(-1 - j)) j++; return [x.slice(i, x.length - j), y.slice(i, y.length - j)]; };
-async function trang(chu = nguon, co = { width: 1280, height: 860 }, cd = {}, ten = "D:\\Tai lieu\\bao_cao.md") {
+async function trang(chu = nguon, co = { width: 1280, height: 860 }, cd = {}, ten = "D:\\Tai lieu\\bao_cao.md", may) {
   const c = await tr.newContext({ viewport: co }), p = await c.newPage();
   p.on("pageerror", (e) => { hong++; console.log("LỖI JS", e.stack.slice(0, 700)); }); p.on("console", (m) => { if (m.type() === "error") { console.log("console:", m.text().slice(0, 120), m.location().url); } });
-  await p.addInitScript(([chu, cd, ten]) => {
+  await p.addInitScript(([chu, cd, ten, may]) => {
+    if (may) window.__MAU_MAY = window.__may = may;
     localStorage.setItem("cai_dat", JSON.stringify({ chu_de: "sang", ...cd }));
     const tep = { [ten]: chu }, ham = {}; let v = 1;
     window.__GIA = { tep, ghi: [], ban: (t, d) => ham[t]?.(d), nghe: (t, h) => { ham[t] = h; }, goi: async (l, t) => {
@@ -19,8 +20,8 @@ async function trang(chu = nguon, co = { width: 1280, height: 860 }, cd = {}, te
       if (l === "lay_tep_cho") return chu == null ? [] : [ten];
       if (l === "doc_tep") { if (!(t.duong in tep)) throw "Không tìm thấy tệp."; return { duong: t.duong, chu: tep[t.duong], crlf: false, bom: false, dau: `v${v}`, chi_doc: null }; }
       if (l === "ghi_tep") { if (t.dau && t.dau !== `v${v}`) throw "DA_DOI"; tep[t.duong] = t.chu; return `v${++v}`; }
-      if (l === "chon_luu") return "D:\\Tai lieu\\moi.md"; if (l === "luu_anh") return "images/anh.png"; if (l === "phien_ban") return "thu"; return null; }, doi: () => ++v };
-  }, [chu, cd, ten]);
+      if (l === "chon_luu") return "D:\\Tai lieu\\moi.md"; if (l === "luu_anh") return "images/anh.png"; if (l === "phien_ban") return "thu"; if (l === "mau_may") return window.__may ?? null; return null; }, doi: () => ++v };
+  }, [chu, cd, ten, may]);
   await p.goto(url); await p.waitForFunction(() => window.__app); await p.waitForTimeout(150); return p;
 }
 const chu = (p) => p.evaluate(() => __app.ma.state.doc.toString());
@@ -109,10 +110,23 @@ const bai = {
   },
   async mau() {
     const p = await trang(); await p.waitForSelector(".co-hinh"); const m = () => p.evaluate(() => [getComputedStyle(document.querySelector(".trang h1")).color, getComputedStyle(document.body).backgroundColor, document.querySelector(".so-do svg").outerHTML.includes(getComputedStyle(document.documentElement).getPropertyValue("--nhan").trim())]);
-    const goc_ = await m(); await p.click("#nut-them-nua"); la("tám màu sẵn và một ô tự chọn", await p.locator(".o-nhan > *").count(), 9); await p.click('.o-nhan [title="Xanh lá"]'); await p.waitForTimeout(900); const la_ = await m(); la("đổi màu cả chữ, nền và sơ đồ", [la_[0] !== goc_[0], la_[1] !== goc_[1], la_[2]], [true, true, true]); await p.screenshot({ path: `${ra}/17_mau_xanh_la.png` });
+    const goc_ = await m(); await p.click("#nut-them-nua"); la("theo Windows, tám màu sẵn và một ô tự chọn", await p.locator(".o-nhan > *").count(), 10); await p.click('.o-nhan [title="Xanh lá"]'); await p.waitForTimeout(900); const la_ = await m(); la("đổi màu cả chữ, nền và sơ đồ", [la_[0] !== goc_[0], la_[1] !== goc_[1], la_[2]], [true, true, true]); await p.screenshot({ path: `${ra}/17_mau_xanh_la.png` });
     await p.evaluate(() => { const o = document.querySelector(".o-nhan input"); o.focus(); window.dispatchEvent(new Event("blur")); }); la("mở bảng màu hệ thống không mất menu", await p.locator(".o-nhan").count(), 1); await p.evaluate(() => { const o = document.querySelector(".o-nhan input"); o.value = "#ffd400"; o.dispatchEvent(new Event("input")); }); await p.waitForTimeout(700); la("màu tự chọn được nhớ", await p.evaluate(() => JSON.parse(localStorage.cai_dat).mau), "#ffd400"); await p.screenshot({ path: `${ra}/18_mau_vang.png` });
     await p.click('.o-nhan [title="Mực tím"]'); await p.waitForTimeout(900); la("trở về màu gốc", await m(), goc_);
     const t = await trang(nguon, undefined, { chu_de: "toi", mau: "#b4540f" }); await t.waitForSelector(".co-hinh"); await t.click("#nut-them-nua"); await t.screenshot({ path: `${ra}/19_mau_cam_toi.png` });
+  },
+  async mau_may() {
+    const nhan = (p) => p.evaluate(() => [__app.cd?.mau ?? JSON.parse(localStorage.cai_dat).mau, getComputedStyle(document.documentElement).getPropertyValue("--nhan").trim()]);
+    const p = await trang(nguon, undefined, { chu_de: "may" }, undefined, "#2d7d9a"); await p.waitForSelector(".co-hinh"); const a = await nhan(p); la("mặc định theo màu Windows", [a[0], a[1] !== "#5f3dab"], ["may", true]);
+    await p.click("#nut-them-nua"); la("ô Theo Windows đang được chọn", await p.locator(".o-nhan .bat").evaluateAll((x) => x.map((e) => e.title)), ["Theo Windows"]); await p.screenshot({ path: `${ra}/20_mau_theo_may.png` }); await p.keyboard.press("Escape");
+    await p.evaluate(() => { window.__may = "#c42b1c"; window.dispatchEvent(new Event("focus")); }); await p.waitForTimeout(700); const b = await nhan(p); la("đổi màu Windows thì ứng dụng theo", b[1] !== a[1]);
+    await p.click("#nut-them-nua"); await p.click('.o-nhan [title="Xanh lá"]'); const c = await nhan(p); await p.evaluate(() => { window.__may = "#2d7d9a"; window.dispatchEvent(new Event("focus")); }); await p.waitForTimeout(150); la("đã chọn màu riêng thì không chạy theo Windows", await nhan(p), c);
+    await p.click('.o-nhan [title="Theo Windows"]'); la("bấm Theo Windows thì trở về", (await nhan(p))[0], "may");
+    const cu = await trang(nguon, undefined, { mau: "#5f3dab" }, undefined, "#2d7d9a"); la("cài đặt bản cũ chưa chọn màu chuyển sang theo Windows", (await nhan(cu))[0], "may");
+    const xa = await trang(nguon, undefined, { mau: "#1f7a45" }, undefined, "#2d7d9a"); la("màu đã chọn ở bản cũ được giữ", (await nhan(xa))[0], "#1f7a45");
+    const tim = await trang(nguon, undefined, { mau: "#5f3dab", ban: 2 }, undefined, "#2d7d9a"); la("chọn mực tím ở bản mới được giữ", (await nhan(tim))[0], "#5f3dab");
+    const ko = await trang(nguon, undefined, {}); la("không đọc được màu Windows thì dùng mực tím", await nhan(ko), ["may", "#5f3dab"]);
+    const t = await trang(nguon, undefined, { chu_de: "toi" }, undefined, "#2d7d9a"); await t.waitForSelector(".co-hinh"); await t.screenshot({ path: `${ra}/21_mau_theo_may_toi.png` });
   },
   async nang() {
     const than = nguon.split("---\n").slice(2).join("---\n").replace(/```mermaid[\s\S]*?```/, "").replace(/\[\^1\](: .*)?/g, ""), to = than.repeat(Math.ceil(260000 / than.length)); const t = Date.now(); const p = await trang(to); const mo = Date.now() - t; await p.keyboard.press("Control+2"); await p.waitForTimeout(500); await dat_tro(p, "Cấp hai");
