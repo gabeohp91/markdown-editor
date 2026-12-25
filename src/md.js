@@ -18,8 +18,8 @@ const the_an_toan = new Set(["u", "ins", "mark", "sub", "sup", "kbd", "small", "
 /** Chỉ lấy màu chữ và màu nền từ thẻ mở; mọi thứ khác bỏ. */
 export function mauTrongThe(mo) {
   const mau = "(#[0-9a-f]{3,8}|[a-z]+|rgba?\\([\\d\\s.,%]+\\))";
-  const chu = new RegExp(`(?:^|[\\s;"'])color\\s*[:=]\\s*["']?${mau}`, "i").exec(mo);
-  const nen = new RegExp(`background(?:-color)?\\s*:\\s*${mau}`, "i").exec(mo);
+  const chu = new RegExp(`(?:^|[\\s;"'{,])color\\s*[:=]\\s*["']?${mau}`, "i").exec(mo);
+  const nen = new RegExp(`background(?:-?color)?\\s*:\\s*["']?${mau}`, "i").exec(mo);
   return [chu && `color:${chu[1]}`, nen && `background-color:${nen[1]}`].filter(Boolean).join(";");
 }
 
@@ -150,12 +150,30 @@ const co_dau = { extensions: [...mo_rong, frontmatter(["yaml", "toml"])], mdastE
 // nên chỉ bật khi khối đầu tệp thật sự có dòng đóng.
 const cachDoc = (s) => (/^(---|\+\+\+)[ \t]*\n(?:[\s\S]*?\n)?\1[ \t]*(?:\n|$)/.test(s) ? co_dau : thuong);
 
+let mdx = null;
+/** Bộ đọc MDX khá nặng nên chỉ nạp khi có tệp .mdx. Phải chờ xong rồi mới gọi phanTich(…, true). */
+export async function napMdx() { if (!mdx) { const m = await import("./mdx.js"); m.caiDat(thuong); mdx = m; } return mdx; }
+/** Lỗi của bộ đọc MDX -> { dong, chu } để báo cho người dùng. */
+export function loiMdx(e) {
+  const r = e.reason || e.message || "", the = /`(<[^`]*>)`/.exec(r)?.[1];
+  const chu = /^Expected a closing tag/.test(r) ? `Thẻ ${the} chưa có thẻ đóng` : /^Unexpected closing tag/.test(r) ? `Thẻ đóng ${the} không khớp thẻ mở nào` : /to create a comment in MDX/.test(r) ? "Ghi chú trong MDX viết là {/* … */}, không dùng <!-- -->"
+    : /closing brace/.test(r) ? "Dấu { chưa có dấu } đóng lại" : /with acorn/.test(r) ? "Mã trong { } hoặc dòng import, export sai cú pháp JavaScript" : /^Unexpected (character|end of file)/.test(r) ? "Thẻ viết dở hoặc có ký tự sai. Muốn viết dấu < hay { như chữ thường thì thêm \\ phía trước" : r;
+  return { dong: e.line || +/\((\d+):\d+/.exec(r)?.[1] || 1, chu };
+}
+export const mdxRaHtml = (s) => mdx.raHtml(s);
+export const mdxRaChu = (s) => (mdx ? mdx.raChu(s) : s);
+
 // ---------------------------------------------------------------- đọc
 
 const GOC = new WeakMap(); // khối -> { chu, truoc, sau, i, luot }
 let luot = 0;
 
 function vung(n, c) { return c.nguon.slice(n.position.start.offset, n.position.end.offset); }
+/** Như vung, nhưng bỏ phần thụt hay dấu > mà danh sách, trích dẫn bên ngoài thêm vào đầu các dòng sau. */
+function vungCon(n, c) {
+  const k = n.position.start.column - 1;
+  return vung(n, c).split("\n").map((d, i) => (i && k ? d.slice(/^[ \t>]*/.exec(d.slice(0, k))[0].length) : d)).join("\n");
+}
 
 function dong(con, c, marks = []) {
   const ra = [];
@@ -218,6 +236,16 @@ function dong(con, c, marks = []) {
         ra.push(N.html_inline.create({ value: n.value }, null, marks));
         break;
       }
+      case "mdxJsxTextElement": {
+        const s = vungCon(n, c);
+        if (n.name === "br") { ra.push(N.hard_break.create({ kieu: s }, null, marks)); break; }
+        if (the_an_toan.has(n.name) && n.children.length) {
+          ra.push(...dong(n.children, c, M.the.create({ tag: n.name, mo: c.nguon.slice(n.position.start.offset, n.children[0].position.start.offset) }).addToSet(marks)));
+          break;
+        }
+        ra.push(N.html_inline.create({ value: s }, null, marks)); break;
+      }
+      case "mdxTextExpression": ra.push(N.html_inline.create({ value: vungCon(n, c) }, null, marks)); break;
       default: chu(vung(n, c));
     }
   }
@@ -262,6 +290,9 @@ function khoi(n, c) {
     case "html": return N.raw_block.create({ kieu: "html", value: n.value });
     case "yaml": case "toml": return N.raw_block.create({ kieu: n.type, value: n.value });
     case "definition": return N.raw_block.create({ kieu: "dn", value: vung(n, c) });
+    case "mdxJsxFlowElement": return N.raw_block.create({ kieu: "jsx", value: vungCon(n, c) });
+    case "mdxFlowExpression": return N.raw_block.create({ kieu: "bt", value: vungCon(n, c) });
+    case "mdxjsEsm": return N.raw_block.create({ kieu: "esm", value: vung(n, c) });
     default: return N.raw_block.create({ kieu: "khac", value: vung(n, c) });
   }
 }
@@ -302,12 +333,12 @@ export function catDoan(s, nguong = 24000, co = 6000) {
   return ra;
 }
 
-/** Chữ nguồn (xuống dòng bằng \n) -> tài liệu. */
-export function phanTich(nguon, nguong) {
+/** Chữ nguồn (xuống dòng bằng \n) -> tài liệu. Với `la_mdx`, cú pháp sai thì ném lỗi có `line` và `reason`. */
+export function phanTich(nguon, nguong, la_mdx) {
   const con = [], vt = [], l = ++luot;
   let goc = 0;
-  for (const doan of catDoan(nguon, nguong, nguong ? 1 : undefined)) {
-    const cay = fromMarkdown(doan, goc ? thuong : cachDoc(doan));
+  for (const doan of la_mdx ? [nguon] : catDoan(nguon, nguong, nguong ? 1 : undefined)) {
+    const cay = la_mdx ? mdx.doc(doan, cachDoc(doan)) : fromMarkdown(doan, goc ? thuong : cachDoc(doan));
     const dn = new Map();
     (function tim(n) { if (n.type === "definition" && !dn.has(n.identifier)) dn.set(n.identifier, n); n.children?.forEach(tim); })(cay);
     const c = { nguon: doan, dn, luot: l, goc: null };
@@ -471,10 +502,18 @@ function hangRa(h, cot) {
   return { type: "tableRow", children: o };
 }
 
+/** MDX là JSX: thẻ đơn phải tự đóng, và <https://…> bị hiểu là thẻ. */
+function hopMdx(n) {
+  if (n.type === "html") n.value = n.value.replace(/<(br|hr)\s*>/gi, "<$1 />");
+  if (n.type === "tho" && n.value[0] === "<") { const u = n.value.slice(1, -1); Object.assign(n, { type: "link", url: /^[\w.+-]+@/.test(u) ? `mailto:${u}` : u, title: null, children: [{ type: "text", value: u }] }); }
+  n.children?.forEach(hopMdx); return n;
+}
+
 function chuoi(cay, g) {
+  if (g.mdx) hopMdx(cay);
   return toMarkdown(cay, {
     ...g, bulletOther: g.bullet === "-" ? "*" : "-", ruleRepetition: 3, listItemIndent: "one", fences: true, resourceLink: true,
-    extensions: [gfmToMarkdown({ tablePipeAlign: false }), mathToMarkdown(), frontmatterToMarkdown(["yaml", "toml"])],
+    extensions: [gfmToMarkdown({ tablePipeAlign: false }), mathToMarkdown(), frontmatterToMarkdown(["yaml", "toml"]), ...(g.mdx ? [mdx.mdxToMarkdown()] : [])],
     handlers: {
       tho: (n) => n.value,
       ...(cay.type === "code" && cay.thut && !cay.lang && /\S/.test(cay.value) && !/^\s*\n|\n\s*$/.test(cay.value)
@@ -484,14 +523,14 @@ function chuoi(cay, g) {
 }
 
 const bo_qua = new Set(["spread", "kieu_dong", "thut", "dang"]);
-const dau = (n) => JSON.stringify(n.toJSON(), (k, v) => (bo_qua.has(k) ? undefined : v));
+const dau = (n) => JSON.stringify(n.toJSON(), (k, v) => (bo_qua.has(k) ? undefined : k === "kieu" && /^<br/i.test(v) ? "<br>" : v));
 
 /** Bộ viết chuẩn thêm nhiều dấu \ thừa (ten\_bien). Bỏ dấu nào mà đọc lại vẫn ra đúng khối đó. */
-function rutThoat(md, nut, dn) {
+function rutThoat(md, nut, dn, la_mdx) {
   const vt = [...md.matchAll(/\\(?=[!-/:-@[-`{-~])/g)].map((m) => m.index);
   if (!vt.length || vt.length > 200) return md;
   const dich = dau(nut);
-  const dung = (s) => { try { const d = phanTich(dn ? `${s}\n\n${dn}` : s); return dau(d.firstChild) === dich && (dn || d.childCount === 1); } catch { return false; } };
+  const dung = (s) => { try { const d = phanTich(dn ? `${s}\n\n${dn}` : s, undefined, la_mdx); return dau(d.firstChild) === dich && (dn || d.childCount === 1); } catch { return false; } };
   if (!dung(md)) return md;
   const bo = new Set(vt);
   const ghep = (b) => { let s = "", k = 0; for (const i of vt) if (b.has(i)) { s += md.slice(k, i); k = i + 1; } return s + md.slice(k); };
@@ -519,7 +558,7 @@ function vietDanhSach(n, g, dn) {
     else if (h && /^\d+/.exec(h.chu)?.[0].length === String(so).length) s = h.chu.replace(/^\d+/, String(so));
     else {
       const mot = n.type.create({ ...n.attrs, start: so }, x);
-      s = rutThoat(chuoi(khoiRa(mot), gg), mot, dn);
+      s = rutThoat(chuoi(khoiRa(mot), gg), mot, dn, g.mdx);
       GOC.set(x, { chu: s, luot: 0, i: -1, truoc: "" });
     }
     if (i) ra += h && truoc && h.luot === truoc.luot && h.i === truoc.i + 1 ? h.truoc : n.attrs.spread ? "\n\n" : "\n";
@@ -556,7 +595,7 @@ export function vietKhoi(n, g = mac_dinh, dn = "") {
   if (n.type === N.raw_block && !["toan", "yaml", "toml"].includes(n.attrs.kieu)) return n.attrs.value;
   if (n.type === N.bullet_list || n.type === N.ordered_list) { const s = vietDanhSach(n, g, dn); if (s != null) return s; }
   if (n.type === N.table) { const s = vietBang(n, g); if (s != null) return s; }
-  return rutThoat(chuoi(khoiRa(n), g), n, dn);
+  return rutThoat(chuoi(khoiRa(n), g), n, dn, g.mdx);
 }
 
 /**

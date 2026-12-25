@@ -158,7 +158,10 @@ fn chon_mo(app: AppHandle, thu_muc: Option<String>) -> Vec<String> {
 
 #[tauri::command(async)]
 fn chon_luu(app: AppHandle, ten: String, thu_muc: Option<String>) -> Option<String> {
-    let mut d = app.dialog().file().set_title("Lưu thành").set_file_name(ten).add_filter("Markdown", &["md"]).add_filter("Mọi tệp", &["*"]);
+    // Bộ lọc đứng đầu quyết định đuôi mà Windows tự thêm.
+    let loc: [(&str, &[&str]); 2] = [("Markdown", &["md"]), ("MDX", &["mdx"])];
+    let (a, b) = if ten.to_lowercase().ends_with(".mdx") { (loc[1], loc[0]) } else { (loc[0], loc[1]) };
+    let mut d = app.dialog().file().set_title("Lưu thành").set_file_name(ten).add_filter(a.0, a.1).add_filter(b.0, b.1).add_filter("Mọi tệp", &["*"]);
     if let Some(w) = app.get_webview_window("main") {
         d = d.set_parent(&w);
     }

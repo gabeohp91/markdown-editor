@@ -12,7 +12,7 @@ import { dropCursor } from "prosemirror-dropcursor";
 import { createHighlightPlugin } from "prosemirror-highlight";
 import { createParser } from "prosemirror-highlight/lowlight";
 import { createLowlight, common } from "lowlight";
-import { schema, phanTich, mauTrongThe } from "./md.js";
+import { schema, phanTich, mauTrongThe, mdxRaHtml, mdxRaChu } from "./md.js";
 import { veToan, veSoDo, veHtml } from "./hien.js";
 import { diaChiAnh } from "./cau.js";
 
@@ -70,6 +70,12 @@ class KhoiTho {
     if (kieu === "toan") return void veToan(d, value, true);
     if (kieu === "html") {
       const co = veHtml(d, value, this.c.thuMuc());
+      d.classList.toggle("rong", !co);
+      if (!co) d.textContent = value;
+      return;
+    }
+    if (kieu === "jsx" || kieu === "bt") {
+      let co; try { co = veHtml(d, mdxRaHtml(value), this.c.thuMuc(), true); } catch { co = false; }
       d.classList.toggle("rong", !co);
       if (!co) d.textContent = value;
       return;
@@ -137,7 +143,8 @@ const nutHien = (c) => ({
   },
   html_inline: (n, v, p) => {
     const dom = document.createElement("span"); dom.className = "the";
-    if (!veHtml(dom, n.attrs.value, c.thuMuc())) { dom.textContent = n.attrs.value; dom.classList.add("rong"); }
+    let html = n.attrs.value, khung = false; if (c.mdx()) try { html = mdxRaHtml(html); khung = true; } catch { /* thẻ dở dang: hiện như HTML thường */ }
+    if (!veHtml(dom, html, c.thuMuc(), khung)) { dom.textContent = n.attrs.value; dom.classList.add("rong"); }
     dom.ondblclick = () => sua_duoc(v) && c.suaTho(n, p());
     return { dom, ignoreMutation: () => true };
   },
@@ -178,6 +185,8 @@ export function timTrong(doc, q) {
   const chuan = (s) => { s = s.normalize("NFC").toLowerCase(); return khong_dau ? [...s].map((c) => boDau(c)[0] ?? c).join("") : s; };
   const k = chuan(q), kq = [];
   doc.descendants((n, p) => {
+    // Chữ nằm trong thành phần MDX: tìm thấy thì tô cả khung.
+    if (n.type === N.raw_block && n.attrs.kieu === "jsx") { if (chuan(mdxRaChu(n.attrs.value)).includes(k)) kq.push({ from: p, to: p + 1, khoi: true }); return false; }
     if (!n.isTextblock) return true;
     let s = ""; const vt = [];
     n.forEach((x, o) => { if (x.isText) for (let i = 0; i < x.text.length; i++) { vt.push(p + 1 + o + i); s += x.text[i]; } else { vt.push(p + 1 + o); s += x.type === N.soft_break ? " " : "\u0000"; } });
@@ -199,7 +208,7 @@ const tim = new Plugin({
       return cu;
     },
   },
-  props: { decorations(s) { const t = this.getState(s); return t.kq.length ? DecorationSet.create(s.doc, t.kq.map((x, i) => Decoration.inline(x.from, x.to, { class: i === t.i ? "thay dang" : "thay" }))) : null; } },
+  props: { decorations(s) { const t = this.getState(s); return t.kq.length ? DecorationSet.create(s.doc, t.kq.map((x, i) => Decoration[x.khoi ? "node" : "inline"](x.from, x.to, { class: i === t.i ? "thay dang" : "thay" }))) : null; } },
 });
 
 // ---------------------------------------------------------------- gõ tắt markdown, phím
@@ -344,7 +353,8 @@ export function taoKhung(cho, state, c) {
     dispatchTransaction: c.nhan,
     clipboardTextParser: (s, _$c, tho, v) => {
       if ((tho && !ep_md) || !giong_md.test(s)) return Slice.maxOpen(PMDOMParser.fromSchema(schema).parse(Object.assign(document.createElement("div"), { innerHTML: s.split(/\n{2,}/).map((p) => `<p>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</p>`).join("") })).content);
-      return Slice.maxOpen(phanTich(`${s.replace(/\r\n?/g, "\n").trimEnd()}\n`).content);
+      const m = `${s.replace(/\r\n?/g, "\n").trimEnd()}\n`; let doc; if (c.mdx()) try { doc = phanTich(m, undefined, true); } catch { /* không phải MDX hợp lệ: dán như markdown thường */ }
+      return Slice.maxOpen((doc || phanTich(m)).content);
     },
     handlePaste: (_v, e) => {
       const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/"));

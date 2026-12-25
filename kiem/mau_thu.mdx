@@ -1,0 +1,58 @@
+---
+title: "Mẫu thử MDX"
+draft: true
+---
+
+import InfoRow from './InfoRow.astro';
+import { Bieu } from './bieu.jsx';
+
+export const nam = 2026;
+
+{/* Ghi chú của người viết, không hiện khi đọc */}
+
+## Khung có nội dung
+
+Đoạn mở có <mark data-type="ai">thẻ màu</mark>, <u>gạch **chân**</u>, giá {nam} và {"chữ sẵn"}.<br />
+Dòng sau, còn 3 \< 5.
+
+<InfoRow color="blue" tag="Đặc tính" title="Triết lý <span style='color:var(--x)'>Tổ chức</span>">
+  <ul>
+    <li>Phân loại theo **tính cấp bách**</li>
+    <li>Tập trung vào `tri thức`</li>
+  </ul>
+</InfoRow>
+
+<Bieu columns={2} letters={[
+  { letter: 'P', label: 'Dự án', color: 'red' },
+  { letter: 'A', label: 'Lĩnh vực', color: 'var(--x)' }
+]} />
+
+<CayThuMuc items={[
+  { name: 'Kho chung', children: [
+    { name: '01_Input', children: [{ name: 'bao_cao.pdf', isFile: true }] },
+    { name: '02_Output', children: [] }
+  ]}
+]} />
+
+<CompareCards items={[
+  { badge: 'ĐIỂM 01', title: 'Tách riêng hai loại câu hỏi', body: 'Câu hỏi có hay không được kiểm từ ít nhất ba nguồn độc lập trước khi kết luận.', color: 'green' }
+]} />
+
+<PromptCard badge="MẪU 1" title="Hỏi nguyên nhân" prompt={`Dòng một của câu lệnh.
+Dòng hai.`} />
+
+<SoDoDong />
+
+<div style={{ textAlign: 'center' }}>
+  **Đậm trong thẻ HTML**
+</div>
+
+- Mục một
+  <InfoRow title="Trong danh sách">
+    Nội dung con
+  </InfoRow>
+- Mục hai
+
+| Cột | Giá |
+| --- | --: |
+| A | 5 |

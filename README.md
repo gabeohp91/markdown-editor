@@ -13,7 +13,7 @@
 
 ## Tiếng Việt
 
-Markdown Editor là ứng dụng Windows để mở tệp `.md`: một tệp chạy khoảng 5 MB, không cần cài, nằm sẵn ở khay hệ thống. Giao diện tiếng Việt.
+Markdown Editor là ứng dụng Windows để mở tệp `.md` và `.mdx`: một tệp chạy khoảng 5 MB, không cần cài, nằm sẵn ở khay hệ thống. Giao diện tiếng Việt.
 
 ### Bốn chế độ xem
 
@@ -28,13 +28,18 @@ Markdown Editor là ứng dụng Windows để mở tệp `.md`: một tệp ch�
 |---|---|---|
 | <img src="docs/soan.png" width="270" alt="Chế độ Soạn"> | <img src="docs/song_song.png" width="270" alt="Chế độ Song song"> | <img src="docs/doc_toi.png" width="270" alt="Nền tối"> |
 
+| Tệp `.mdx` | Màu chủ đạo |
+|---|---|
+| <img src="docs/mdx.png" width="410" alt="Tệp mdx"> | <img src="docs/mau.png" width="410" alt="Chọn màu chủ đạo"> |
+
 ### Tính năng
 
 - **Chỉ viết lại khối bạn đã sửa.** Phần còn lại của tệp giữ nguyên từng ký tự, kể cả kiểu xuống dòng, nên không tạo thay đổi thừa trong git.
 - Bảng, danh sách việc, chú thích cuối trang, hộp ghi chú kiểu GitHub, tô màu mã, công thức KaTeX, sơ đồ Mermaid.
 - Màu chữ, tô nền, gạch chân, ảnh dán từ bộ nhớ tạm (cất vào thư mục `images` cạnh tệp).
 - Mở nhiều tệp bằng thẻ; tự cập nhật khi chương trình khác sửa tệp, và hỏi trước khi ghi đè.
-- Giao diện sáng, tối; phông có chân hoặc không chân.
+- Mở, soạn và lưu tệp `.mdx`: thành phần hiện thành khung có nội dung bên trong, mã JavaScript không bao giờ được chạy.
+- Giao diện sáng, tối; chọn được màu chủ đạo; phông có chân hoặc không chân.
 - Nằm ở khay hệ thống, có thể khởi động cùng Windows.
 
 ### Cài và dùng
@@ -48,6 +53,7 @@ Chạy trên Windows 10/11 x64, cần WebView2 (Windows 11 có sẵn).
 ### Giới hạn
 
 - Tệp không phải UTF-8 chỉ mở để đọc; muốn sửa thì lưu thành bản mới.
+- Thành phần trong `.mdx` chỉ hiện nội dung, không có hình dáng và tương tác như trên trang web.
 - Bảng Markdown không có gộp ô.
 - Không xuất Word trực tiếp; chép từ chế độ Đọc rồi dán vào Word.
 
@@ -61,7 +67,7 @@ npx vite build                       # giao diện, ra dist\
 cd src-tauri; cargo build --release  # ra target\release\DocMarkdown.exe
 ```
 
-Bài thử: `npm test` cho phần đọc và ghi Markdown; `node kiem/giao_dien.mjs kiem/mau_thu.md anh_thu` cho giao diện (dùng Microsoft Edge ẩn).
+Bài thử: `npm test` cho phần đọc và ghi Markdown; `node kiem/giao_dien.mjs kiem anh_thu` cho giao diện (dùng Microsoft Edge ẩn).
 
 | Thư mục | Nội dung |
 |---|---|
@@ -77,7 +83,7 @@ MIT, © 2026 Nguyễn Duy Tùng (duytung.vn), xem [LICENSE](LICENSE). Khung ban 
 
 ## English
 
-Markdown Editor is a Windows app for `.md` files: a single executable of about 5 MB, no installation, resident in the system tray. The interface is in Vietnamese.
+Markdown Editor is a Windows app for `.md` and `.mdx` files: a single executable of about 5 MB, no installation, resident in the system tray. The interface is in Vietnamese.
 
 ### Four views
 
@@ -94,7 +100,8 @@ Markdown Editor is a Windows app for `.md` files: a single executable of about 5
 - Tables, task lists, footnotes, GitHub-style alerts, syntax highlighting, KaTeX math, Mermaid diagrams.
 - Text colour, highlight, underline, images pasted from the clipboard (saved to an `images` folder next to the file).
 - Tabs; files changed by another program are reloaded, and you are asked before anything is overwritten.
-- Light and dark themes, serif or sans-serif text.
+- Open, edit and save `.mdx` files: components appear as frames showing their content, and JavaScript is never executed.
+- Light and dark themes, a choice of accent colour, serif or sans-serif text.
 - Lives in the system tray and can start with Windows.
 
 ### Install and use
@@ -108,6 +115,7 @@ Runs on Windows 10/11 x64 and needs WebView2 (included in Windows 11).
 ### Limitations
 
 - Files that are not UTF-8 open read-only; save a new copy to edit them.
+- Components in `.mdx` show their content only, without the look and interaction they have on a website.
 - Markdown tables have no merged cells.
 - No direct Word export; copy from the Read view and paste into Word.
 
@@ -121,7 +129,7 @@ npx vite build                       # interface, produces dist\
 cd src-tauri; cargo build --release  # produces target\release\DocMarkdown.exe
 ```
 
-Tests: `npm test` covers reading and writing Markdown; `node kiem/giao_dien.mjs kiem/mau_thu.md anh_thu` covers the interface (uses headless Microsoft Edge). Identifiers and comments are in Vietnamese.
+Tests: `npm test` covers reading and writing Markdown; `node kiem/giao_dien.mjs kiem anh_thu` covers the interface (uses headless Microsoft Edge). Identifiers and comments are in Vietnamese.
 
 ### Credits and license
 

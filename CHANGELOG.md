@@ -1,5 +1,13 @@
 # Nhật ký phát hành
 
+## 1.1.0 — 2026-12-25
+
+Thêm:
+- Màu chủ đạo: menu … → Màu chủ đạo, có 8 màu sẵn và ô tự chọn. Màu tự chỉnh độ đậm để chữ luôn đọc rõ ở nền sáng và nền tối.
+- Mở, đọc, soạn và lưu tệp `.mdx`. Nội dung nằm trong thành phần được hiện thành khung đọc được; mã JavaScript trong tệp không bao giờ được chạy.
+- Cú pháp MDX sai thì chân trang báo dòng sai, bấm vào để tới đúng chỗ.
+- Script cài nhận thêm đuôi `.mdx`.
+
 ## 1.0.2 — 2026-12-25
 
 - Tệp chạy không còn chứa đường dẫn thư mục của máy dựng. Cách dùng không đổi.

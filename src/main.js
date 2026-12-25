@@ -1,20 +1,34 @@
 // Markdown Editor: thẻ tệp, bốn chế độ xem, đồng bộ hai khung, lưu tệp.
 import { goi, nghe, cua, nghe_tha, thuMuc, tenTep, tuongDoi } from "./cau.js";
-import { phanTich, thanhChu, chuyenNho, thoiQuen } from "./md.js";
+import { phanTich, thanhChu, chuyenNho, thoiQuen, napMdx, loiMdx, mdxRaChu } from "./md.js";
+import { boMau, goc as bo_goc } from "./mau.js";
 import { taoTrangThai, taoKhung, dangO, lenh, khoaTim, schema, TextSelection } from "./soan.js";
 import { taoTrangThaiMa, taoKhungMa, datChu, tu, undo, redo, openSearchPanel } from "./ma.js";
 import { dungThanh, veThanh, moMenu, hop, mach, hinh, menuChen } from "./noi.js";
 
 const $ = (s) => document.querySelector(s);
 const luuTru = { doc: (k, m) => { try { return JSON.parse(localStorage.getItem(k)) ?? m; } catch { return m; } }, ghi: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
-export const cd = { chu_de: "may", phong: "khong", co: 16.5, rong: "47rem", muc_luc: true, tu_luu: false, chia: 48, ...luuTru.doc("cai_dat", {}) };
+export const cd = { chu_de: "may", mau: "#5f3dab", phong: "khong", co: 16.5, rong: "47rem", muc_luc: true, tu_luu: false, chia: 48, ...luuTru.doc("cai_dat", {}) };
 
 let the = [], dang = null, che_do = "doc", so = 0;
 let ma, soan, dau = [], hen = 0, lech = false, doi_the = false;
 
 // ---------------------------------------------------------------- đồng bộ hai khung
 
+/** Đọc chữ nguồn của một thẻ. Tệp .mdx đang sai cú pháp thì đọc như markdown thường và ghi lại chỗ sai. */
+function docChu(t, chu, cho_phep_cho) {
+  t.loi = null;
+  if (!t.quen.mdx) return phanTich(chu);
+  try { return phanTich(chu, undefined, true); } catch (e) {
+    t.loi = loiMdx(e);
+    return cho_phep_cho ? null : phanTich(chu);
+  }
+}
+const laMdx = (p) => /\.mdx$/i.test(p || "");
+
 function nhanSoan(tr) {
+  // Khung mã còn thay đổi chưa đưa sang: đưa sang trước, bỏ thao tác vừa rồi vì nó dựa trên bản cũ.
+  if (lech && tr.docChanged && !tr.getMeta("tuMa")) { dongBo(); return; }
   const st = soan.state.apply(tr);
   soan.updateState(st);
   if (tr.docChanged && !tr.getMeta("tuMa")) {
@@ -28,17 +42,19 @@ function nhanSoan(tr) {
 function nhanMa(u) {
   if (!u.docChanged || doi_the) return;
   const nguon = u.transactions.map((t) => t.annotation(tu)).find(Boolean);
-  if (nguon !== "soan") { lech = true; clearTimeout(hen); if (che_do === "song" || che_do === "ma") hen = setTimeout(dongBo, dang.nang); }
+  if (nguon !== "soan") { lech = true; clearTimeout(hen); if (che_do === "song" || che_do === "ma") hen = setTimeout(() => dongBo(false, true), dang.nang); }
   trangThaiLuu();
 }
 
-/** Đưa thay đổi ở khung mã sang khung định dạng, chỉ thay những khối khác nhau. */
-function dongBo(dat_con_tro) {
+/** Đưa thay đổi ở khung mã sang khung định dạng, chỉ thay những khối khác nhau.
+ *  `cho_phep_cho`: đang gõ dở một thẻ MDX thì khoan, giữ bản định dạng cũ tới khi thẻ hợp lệ. */
+function dongBo(dat_con_tro, cho_phep_cho) {
   clearTimeout(hen);
   if (!lech || !dang) return;
-  lech = false;
   const t0 = performance.now(), chu = ma.state.doc.toString();
-  const moi = phanTich(chu), cu = soan.state.doc;
+  const moi = docChu(dang, chu, cho_phep_cho), cu = soan.state.doc; veLoi();
+  if (!moi) return;
+  lech = false;
   let a = 0, x = cu.childCount, y = moi.childCount; const n = Math.min(x, y);
   while (a < n && cu.child(a).eq(moi.child(a))) a++;
   while (x > a && y > a && cu.child(x - 1).eq(moi.child(y - 1))) { x--; y--; }
@@ -116,8 +132,8 @@ const suaDuoc = () => che_do !== "doc" && !dang?.chi_doc;
 
 function taoThe(t) {
   const chu = t.chu ?? "";
-  const quen = thoiQuen(chu), doc = phanTich(chu);
-  return { id: ++so, duong: null, crlf: false, bom: false, dau: null, chi_doc: null, che_do: "doc", ...t, goc: chu, quen, nang: 120, pm: taoTrangThai(doc, nguCanh), cm: taoTrangThaiMa(chu, !!t.chi_doc, nhanMa), cuon: { i: 0, f: 0, dau: true } };
+  const quen = { ...thoiQuen(chu), mdx: laMdx(t.duong) }, x = { quen, loi: null }, doc = docChu(x, chu);
+  return { id: ++so, duong: null, crlf: false, bom: false, dau: null, chi_doc: null, che_do: "doc", ...t, goc: chu, ...x, nang: 120, pm: taoTrangThai(doc, nguCanh), cm: taoTrangThaiMa(chu, !!t.chi_doc, nhanMa), cuon: { i: 0, f: 0, dau: true } };
 }
 const tenThe = (t) => (t.duong ? tenTep(t.duong) : t.ten || "Chưa đặt tên");
 const daSua = (t) => !t.chi_doc && (t === dang ? ma.state.doc : t.cm.doc).toString() !== t.goc;
@@ -160,6 +176,7 @@ async function moTep(p, kieu = "doc") {
   if (co) return chonThe(co);
   try {
     const r = await goi("doc_tep", { duong: p });
+    if (laMdx(p)) await napMdx();
     const moi = taoThe({ ...r, che_do: kieu });
     const rong = the.find((t) => !t.duong && !daSua(t) && !t.goc);
     if (rong) the.splice(the.indexOf(rong), 1, moi); else the.push(moi);
@@ -197,7 +214,8 @@ export async function luu(t = dang, thanh = false) {
   } catch (e) { await hop({ tua: "Chưa lưu được", chu: String(e), nut: [["Đóng", null, true]] }); return false; }
   if (!cung) {
     if (t.duong) goi("bo_theo", { duong: t.duong });
-    const doi_dir = thuMuc(p) !== thuMuc(t.duong);
+    // Đổi thư mục thì địa chỉ ảnh đổi, đổi giữa .md và .mdx thì cách đọc đổi: dựng lại thẻ.
+    const doi_dir = thuMuc(p) !== thuMuc(t.duong) || laMdx(p) !== !!t.quen.mdx; if (laMdx(p)) await napMdx();
     t.duong = p; t.chi_doc = null;
     luuTru.ghi("gan_day", [p, ...luuTru.doc("gan_day", []).filter((x) => x !== p)].slice(0, 12));
     if (doi_dir && t === dang) { t.goc = chu; the.splice(the.indexOf(t), 1, dang = null); const m = taoThe({ duong: p, chu, crlf: t.crlf, bom: t.bom, dau: t.dau, che_do: t.che_do }); the[the.indexOf(null)] = m; chonThe(m); }
@@ -209,7 +227,7 @@ export async function luu(t = dang, thanh = false) {
 async function napLai(t) {
   const r = await goi("doc_tep", { duong: t.duong });
   Object.assign(t, { dau: r.dau, crlf: r.crlf, bom: r.bom, lech_dia: false });
-  if (t !== dang) { const m = taoThe({ ...r, che_do: t.che_do }); Object.assign(t, { pm: m.pm, cm: m.cm, goc: m.goc }); }
+  if (t !== dang) { const m = taoThe({ ...r, che_do: t.che_do }); Object.assign(t, { pm: m.pm, cm: m.cm, goc: m.goc, loi: m.loi }); }
   else { t.goc = r.chu; const v = che_do === "ma" ? viTriMa() : viTriSoan(); datChu(ma, r.chu, "dia"); dongBo(); if (che_do !== "ma") cuonSoan(v); }
   veThe(); trangThaiLuu(); veBao();
 }
@@ -235,11 +253,16 @@ async function dongHet() {
 // ---------------------------------------------------------------- phần phụ: mục lục, đếm chữ, thông báo
 
 let hen_phu = 0, hen_ml = 0, tieu_de = [];
-const henPhu = () => { clearTimeout(hen_phu); hen_phu = setTimeout(phu, 250); };
+const henPhu = () => { clearTimeout(hen_phu); hen_phu = setTimeout(() => { if (dang?.quen.mdx && !lech) kiemMdx(); phu(); }, 250); };
+/** Sửa ở khung định dạng cũng có thể làm sai hoặc làm đúng lại cú pháp MDX của cả tệp. */
+function kiemMdx() {
+  const cu = dang.loi; if (docChu(dang, ma.state.doc.toString(), true) && cu) { lech = true; dongBo(); }
+  veLoi();
+}
 function phu() {
   const ml = $("#muc-luc"); if (!dang) return;
   tieu_de = []; let chu = 0;
-  soan.state.doc.descendants((n, p) => { if (n.type === schema.nodes.heading && n.textContent.trim()) tieu_de.push({ p, cap: n.attrs.level, ten: n.textContent }); if (n.isTextblock) { chu += (n.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; return false; } return true; });
+  soan.state.doc.descendants((n, p) => { if (n.type === schema.nodes.heading && n.textContent.trim()) tieu_de.push({ p, cap: n.attrs.level, ten: n.textContent }); if (n.isTextblock) { chu += (n.textContent.match(/[\p{L}\p{N}]+/gu) || []).length; return false; } if (n.attrs.kieu === "jsx") chu += (mdxRaChu(n.attrs.value).match(/[\p{L}\p{N}]+/gu) || []).length; return true; });
   const nho = Math.min(...tieu_de.map((x) => x.cap), 6);
   ml.replaceChildren(...(tieu_de.length ? tieu_de.map((x) => { const a = document.createElement("a"); a.textContent = a.title = x.ten; a.href = "#"; a.className = `cap${x.cap - nho}`; a.style.setProperty("--cap", x.cap - nho); a.onclick = (e) => { e.preventDefault(); toiMuc(x); }; return a; }) : [Object.assign(document.createElement("p"), { textContent: "Tài liệu chưa có tiêu đề." })]));
   document.body.classList.toggle("co-muc-luc", cd.muc_luc && tieu_de.length > 1);
@@ -254,8 +277,17 @@ function sangMucLuc() {
   tieu_de.forEach((x, i) => { const d = soan.nodeDOM(x.p); if (d?.offsetTop <= y) k = i; });
   [...$("#muc-luc").querySelectorAll("a")].forEach((a, i) => { const b = i === k; if (b !== a.classList.contains("dang")) { a.classList.toggle("dang", b); if (b) a.scrollIntoView({ block: "nearest" }); } });
 }
+function veLoi() {
+  const l = dang?.loi, o = $("#ch-loi"); o.hidden = !l; if (!l) return;
+  o.textContent = `MDX sai cú pháp ở dòng ${l.dong}`; o.title = `${l.chu}\nBấm để tới dòng này trong mã nguồn.`;
+}
+function toiLoi() {
+  const l = dang?.loi; if (!l) return; if (che_do !== "song") datCheDo("ma");
+  const d = ma.state.doc.line(Math.min(ma.state.doc.lines, Math.max(1, l.dong))); ma.focus(); ma.dispatch({ selection: { anchor: d.from }, scrollIntoView: true });
+}
 let hen_luu = 0;
 function trangThaiLuu() {
+  veLoi();
   if (!dang) { $("#ch-duong").textContent = $("#ch-so").textContent = $("#ch-luu").textContent = ""; return; }
   const s = daSua(dang);
   $("#ch-duong").textContent = dang.duong || "Chưa lưu vào đâu";
@@ -270,7 +302,7 @@ function veBao() {
   $("#bao").replaceChildren(...b);
 }
 function veChao() {
-  const c = document.createElement("div"); c.innerHTML = "<h1>Markdown Editor</h1><p>Mở một tệp .md để đọc, hoặc kéo tệp thả vào đây.</p><div class=hang></div>";
+  const c = document.createElement("div"); c.innerHTML = "<h1>Markdown Editor</h1><p>Mở một tệp .md hoặc .mdx để đọc, hoặc kéo tệp thả vào đây.</p><div class=hang></div>";
   const nut = (t, f, k) => Object.assign(document.createElement("button"), { className: `nut-chu${k ? " chinh" : ""}`, textContent: t, onclick: f });
   c.querySelector(".hang").append(nut("Mở tệp", chonMo, true), nut("Tệp mới", tepMoi));
   const g = luuTru.doc("gan_day", []);
@@ -285,13 +317,13 @@ function dungTim() {
   o_tim.innerHTML = `<input placeholder="Tìm (gõ không dấu cũng được)" aria-label="Tìm"><div><span></span><button class=nut title="Trước (Shift+Enter)">${hinh("chevron-up")}</button><button class=nut title="Sau (Enter)">${hinh("chevron-down")}</button><button class=nut title="Đóng (Esc)">${hinh("x")}</button></div><input placeholder="Thay bằng" aria-label="Thay bằng"><div><button class="nut-chu">Thay</button><button class="nut-chu">Thay hết</button></div>`;
   const [q, r] = o_tim.querySelectorAll("input"), [tr, sa, x, t1, th] = o_tim.querySelectorAll("button"), dem = o_tim.querySelector("span");
   const s = () => khoaTim.getState(soan.state);
-  const ve = () => { const k = s(); dem.textContent = k.q ? (k.kq.length ? `${k.i + 1}/${k.kq.length}` : "Không có") : ""; const m = k.kq[k.i]; if (m) { const e = soan.domAtPos(m.from).node; (e.nodeType === 1 ? e : e.parentElement).scrollIntoView({ block: "center" }); } };
+  const ve = () => { const k = s(); dem.textContent = k.q ? (k.kq.length ? `${k.i + 1}/${k.kq.length}` : "Không có") : ""; const m = k.kq[k.i]; if (m?.khoi) soan.nodeDOM(m.from)?.scrollIntoView({ block: "center" }); else if (m) { const e = soan.domAtPos(m.from).node; (e.nodeType === 1 ? e : e.parentElement).scrollIntoView({ block: "center" }); } };
   const di = (d) => { const k = s(); if (k.kq.length) soan.dispatch(soan.state.tr.setMeta(khoaTim, { i: (k.i + d + k.kq.length) % k.kq.length })); ve(); };
   q.oninput = () => { soan.dispatch(soan.state.tr.setMeta(khoaTim, { q: q.value, tu: soan.state.selection.from })); ve(); };
   tr.onclick = () => di(-1); sa.onclick = () => di(1); x.onclick = dongTim;
   o_tim.onkeydown = (e) => { if (e.key === "Escape") dongTim(); else if (e.key === "Enter" && e.target === q) di(e.shiftKey ? -1 : 1); else if (e.key === "Enter" && e.target === r) t1.click(); };
-  const thay = (ds) => { const tx = soan.state.tr; for (const m of [...ds].reverse()) { const mk = tx.doc.resolve(m.from + 1).marks(); if (r.value) tx.replaceWith(m.from, m.to, schema.text(r.value, mk)); else tx.delete(m.from, m.to); } soan.dispatch(tx); ve(); };
-  t1.onclick = () => { const k = s(); if (k.kq[k.i]) thay([k.kq[k.i]]); }; th.onclick = () => { const n = s().kq.length; thay(s().kq); if (n) mach(`Đã thay ${n} chỗ`); };
+  const thay = (ds) => { const tx = soan.state.tr; for (const m of ds.filter((x) => !x.khoi).reverse()) { const mk = tx.doc.resolve(m.from + 1).marks(); if (r.value) tx.replaceWith(m.from, m.to, schema.text(r.value, mk)); else tx.delete(m.from, m.to); } soan.dispatch(tx); ve(); };
+  t1.onclick = () => { const k = s(); if (k.kq[k.i]?.khoi) mach("Chữ này nằm trong thành phần, nháy đúp vào khung để sửa"); else if (k.kq[k.i]) thay([k.kq[k.i]]); }; th.onclick = () => { const k = s().kq, n = k.filter((x) => !x.khoi).length, b = k.length - n; thay(k); if (k.length) mach(`Đã thay ${n} chỗ${b ? `, còn ${b} khung thành phần phải sửa tay` : ""}`); };
   o_tim.mo = () => { const sua = suaDuoc(); r.hidden = r.nextElementSibling.hidden = !sua; o_tim.hidden = false; const c = soan.state.doc.textBetween(soan.state.selection.from, soan.state.selection.to, " "); if (c && c.length < 60) q.value = c; q.focus(); q.select(); q.oninput(); };
 }
 function moTim() { if (!dang) return; if (che_do === "ma" || (che_do === "song" && ma.hasFocus)) openSearchPanel(ma); else o_tim.mo(); }
@@ -307,13 +339,19 @@ async function suaLienKet() {
   const r = await hop({ tua: cu ? "Sửa liên kết" : "Chèn liên kết", o: [["chu", "Chữ hiển thị", chu], ["href", "Địa chỉ web hoặc đường dẫn tệp", cu || ""]], nut: [["Huỷ", null], ...(cu ? [["Bỏ liên kết", "bo"]] : []), ["Xong", "ok", true]] });
   soan.focus(); if (!r) return;
   const tr = soan.state.tr.removeMark(from, to, L);
-  if (r.nut === "ok" && r.href.trim()) { const h = r.href.trim(), m = L.create({ href: /^[\w-]+(\.[\w-]+)+(\/|$)/.test(h) && !/\.(md|png|jpe?g|pdf|txt)$/i.test(h) ? `https://${h}` : h }), t = r.chu || h; if (t === chu && to > from) tr.addMark(from, to, m); else tr.replaceWith(from, to, schema.text(t, m.addToSet($from.marks().filter((x) => x.type !== L)))); }
+  if (r.nut === "ok" && r.href.trim()) { const h = r.href.trim(), m = L.create({ href: /^[\w-]+(\.[\w-]+)+(\/|$)/.test(h) && !/\.(mdx?|png|jpe?g|pdf|txt)$/i.test(h) ? `https://${h}` : h }), t = r.chu || h; if (t === chu && to > from) tr.addMark(from, to, m); else tr.replaceWith(from, to, schema.text(t, m.addToSet($from.marks().filter((x) => x.type !== L)))); }
   soan.dispatch(tr);
 }
 async function suaTho(n, p) {
   const k = n.attrs.kieu;
-  const tua = n.type.name === "math_inline" || k === "toan" ? "Công thức LaTeX" : k === "yaml" || k === "toml" ? "Thông tin đầu tệp" : k === "dn" ? "Định nghĩa liên kết" : "HTML";
-  const r = await hop({ tua, o: [["v", "", n.attrs.value, true]], nut: [["Huỷ", null], ["Xong", "ok", true]] });
+  const mdx = dang.quen.mdx && !["toan", "yaml", "toml", "dn"].includes(k) && n.type.name !== "math_inline";
+  const tua = n.type.name === "math_inline" || k === "toan" ? "Công thức LaTeX" : k === "esm" ? "Lệnh import, export" : k === "bt" || n.attrs.value[0] === "{" ? "Biểu thức" : mdx ? `Thành phần ${/^<([\w.:-]*)/.exec(n.attrs.value)?.[1] || ""}` : k === "yaml" || k === "toml" ? "Thông tin đầu tệp" : k === "dn" ? "Định nghĩa liên kết" : "HTML";
+  let r, v = n.attrs.value, loi = "";
+  for (;;) {
+    r = await hop({ tua, chu: loi, o: [["v", "", v, true]], nut: [["Huỷ", null], ["Xong", "ok", true]] });
+    if (!r || !mdx) break;
+    try { phanTich(r.v, undefined, true); break; } catch (e) { v = r.v; const l = loiMdx(e); loi = `Chưa đúng cú pháp ở dòng ${l.dong}. ${l.chu}`; }
+  }
   soan.focus(); if (r && soan.state.doc.nodeAt(p)?.type === n.type) soan.dispatch(soan.state.tr.setNodeAttribute(p, "value", r.v));
 }
 async function suaAnh(n, p) {
@@ -337,17 +375,18 @@ async function moLienKet(url) {
   }
   try { let u = url.replace(/#.*$/, (m) => (/^https?:/i.test(url) ? m : "")); if (!/^(https?|mailto):/i.test(u)) { try { u = decodeURIComponent(u); } catch { /* giữ */ } u = u.replace(/^file:\/+/i, ""); } const p = await goi("mo_lien_ket", { url: u, thuMuc: thuMuc(dang.duong) }); if (p) moTep(p); } catch (e) { mach(String(e)); }
 }
-const nguCanh = { view: () => soan, suaDuoc: () => suaDuoc(), nhan: nhanSoan, hoanTac: () => hoanTac(undo), lamLai: () => hoanTac(redo), suaLienKet, suaTho, suaAnh, danAnh, moLienKet, thuMuc: () => thuMuc(dang?.duong) };
+const nguCanh = { view: () => soan, suaDuoc: () => suaDuoc(), mdx: () => !!dang?.quen.mdx, nhan: nhanSoan, hoanTac: () => hoanTac(undo), lamLai: () => hoanTac(redo), suaLienKet, suaTho, suaAnh, danAnh, moLienKet, thuMuc: () => thuMuc(dang?.duong) };
 
 // ---------------------------------------------------------------- cài đặt
 
 const toi_may = matchMedia("(prefers-color-scheme: dark)");
 export function apDung(doi = {}) {
   Object.assign(cd, doi); luuTru.ghi("cai_dat", cd);
-  const r = document.documentElement, cu = r.dataset.chuDe;
+  const r = document.documentElement, cu = r.dataset.chuDe + r.style.getPropertyValue("--nhan");
   r.dataset.chuDe = cd.chu_de === "may" ? (toi_may.matches ? "toi" : "sang") : cd.chu_de;
+  const bo = boMau(cd.mau, r.dataset.chuDe) || {}; for (const k of Object.keys(bo_goc.toi)) if (bo[k]) r.style.setProperty(`--${k}`, bo[k]); else r.style.removeProperty(`--${k}`);
   r.dataset.phong = cd.phong; r.style.setProperty("--co", `${cd.co}px`); r.style.setProperty("--rong", cd.rong); r.style.setProperty("--chia", `${cd.chia}%`);
-  if (cu && cu !== r.dataset.chuDe && soan) soan.dom.querySelectorAll(".khoi-ma[data-lang=mermaid]").forEach((d) => { const p = soan.posAtDOM(d, 0); const n = soan.state.doc.nodeAt(p - 1); d.pmViewDesc?.spec?.ve?.(n); });
+  if (soan && cu !== r.dataset.chuDe + r.style.getPropertyValue("--nhan")) soan.dom.querySelectorAll(".khoi-ma[data-lang=mermaid]").forEach((d) => { const p = soan.posAtDOM(d, 0); const n = soan.state.doc.nodeAt(p - 1); d.pmViewDesc?.spec?.ve?.(n); });
   if (soan && dang) phu();
 }
 toi_may.onchange = () => apDung();
@@ -374,6 +413,7 @@ document.querySelectorAll("#che-do button").forEach((b) => (b.onclick = () => da
 $("#khung-soan").addEventListener("scroll", () => khiCuon("soan"), { passive: true }); ma.scrollDOM.addEventListener("scroll", () => khiCuon("ma"), { passive: true });
 for (const [el, b] of [[$("#khung-soan"), "soan"], [$("#khung-ma"), "ma"]]) for (const s of ["wheel", "pointerdown", "keydown", "pointerenter"]) el.addEventListener(s, () => { tay = b; }, { passive: true, capture: true });
 soan.dom.addEventListener("focus", () => dongBo());
+$("#khung-soan").addEventListener("pointerdown", () => dongBo(), true); $("#ch-loi").onclick = toiLoi;
 $("#khung-soan").addEventListener("mousedown", (e) => {
   if (!suaDuoc() || (e.target !== soan.dom && e.target.id !== "giay" && e.target.id !== "khung-soan")) return;
   const c = soan.state.doc.lastChild, d = soan.dom.lastElementChild; if (!d || e.clientY < d.getBoundingClientRect().bottom) return;

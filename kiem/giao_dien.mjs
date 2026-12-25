@@ -1,26 +1,26 @@
-// Thử giao diện trên Edge ẩn với phần Rust giả. node kiem/giao_dien.mjs <tệp mẫu> <thư mục ảnh>
+// Thử giao diện trên Edge ẩn với phần Rust giả. node kiem/giao_dien.mjs <thư mục mẫu> <thư mục ảnh>
 import { chromium } from "playwright-core";
 import http from "node:http"; import { readFileSync, existsSync } from "node:fs"; import { join, extname } from "node:path";
 const [mau, ra] = process.argv.slice(2), goc = process.env.DIST || join(import.meta.dirname, "../dist"), kieu = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
 const sv = http.createServer((q, s) => { const p = decodeURIComponent(q.url.split("?")[0]); if (p.startsWith("/__tep/")) { s.writeHead(200, { "content-type": "image/svg+xml" }); return s.end('<svg xmlns="http://www.w3.org/2000/svg" width="560" height="150"><rect width="560" height="150" fill="#8c6fd1"/><circle cx="90" cy="75" r="42" fill="#fff"/></svg>'); } const f = join(goc, p === "/" ? "index.html" : p); if (!existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { "content-type": kieu[extname(f)] || "application/octet-stream" }); s.end(readFileSync(f)); }).listen(0);
 const url = `http://127.0.0.1:${sv.address().port}/`;
 const tr = await chromium.launch({ channel: "msedge", headless: true });
-const nguon = readFileSync(mau, "utf8").replace(/\r\n/g, "\n"); let dat = 0, hong = 0;
+const nguon = readFileSync(join(mau, "mau_thu.md"), "utf8").replace(/\r\n/g, "\n"), nguon_mdx = readFileSync(join(mau, "mau_thu.mdx"), "utf8").replace(/\r\n/g, "\n"); let dat = 0, hong = 0;
 const la = (ten, a, b = true) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x === y) dat++; else { hong++; console.log(`HỎNG ${ten}\n   có : ${x?.slice(0, 500)}\n   cần: ${y?.slice(0, 500)}`); } };
 const khac = (a, b) => { const x = a.split("\n"), y = b.split("\n"); let i = 0, j = 0; while (i < x.length && i < y.length && x[i] === y[i]) i++; while (j < x.length - i && j < y.length - i && x.at(-1 - j) === y.at(-1 - j)) j++; return [x.slice(i, x.length - j), y.slice(i, y.length - j)]; };
-async function trang(chu = nguon, co = { width: 1280, height: 860 }, cd = {}) {
+async function trang(chu = nguon, co = { width: 1280, height: 860 }, cd = {}, ten = "D:\\Tai lieu\\bao_cao.md") {
   const c = await tr.newContext({ viewport: co }), p = await c.newPage();
-  p.on("pageerror", (e) => { hong++; console.log("LỖI JS", e.stack.slice(0, 700)); }); p.on("console", (m) => { if (m.type() === "error") { console.log("console:", m.text().slice(0, 300)); } });
-  await p.addInitScript(([chu, cd]) => {
+  p.on("pageerror", (e) => { hong++; console.log("LỖI JS", e.stack.slice(0, 700)); }); p.on("console", (m) => { if (m.type() === "error") { console.log("console:", m.text().slice(0, 120), m.location().url); } });
+  await p.addInitScript(([chu, cd, ten]) => {
     localStorage.setItem("cai_dat", JSON.stringify({ chu_de: "sang", ...cd }));
-    const tep = { "D:\\Tai lieu\\bao_cao.md": chu }, ham = {}; let v = 1;
+    const tep = { [ten]: chu }, ham = {}; let v = 1;
     window.__GIA = { tep, ghi: [], ban: (t, d) => ham[t]?.(d), nghe: (t, h) => { ham[t] = h; }, goi: async (l, t) => {
       window.__GIA.ghi.push(l);
-      if (l === "lay_tep_cho") return chu == null ? [] : ["D:\\Tai lieu\\bao_cao.md"];
+      if (l === "lay_tep_cho") return chu == null ? [] : [ten];
       if (l === "doc_tep") { if (!(t.duong in tep)) throw "Không tìm thấy tệp."; return { duong: t.duong, chu: tep[t.duong], crlf: false, bom: false, dau: `v${v}`, chi_doc: null }; }
       if (l === "ghi_tep") { if (t.dau && t.dau !== `v${v}`) throw "DA_DOI"; tep[t.duong] = t.chu; return `v${++v}`; }
       if (l === "chon_luu") return "D:\\Tai lieu\\moi.md"; if (l === "luu_anh") return "images/anh.png"; if (l === "phien_ban") return "thu"; return null; }, doi: () => ++v };
-  }, [chu, cd]);
+  }, [chu, cd, ten]);
   await p.goto(url); await p.waitForFunction(() => window.__app); await p.waitForTimeout(150); return p;
 }
 const chu = (p) => p.evaluate(() => __app.ma.state.doc.toString());
@@ -89,6 +89,30 @@ const bai = {
   async an_toan() {
     const p = await trang('<img src=x onerror="window.HACK=1"><script>window.HACK=2</script>\n\n[a](javascript:window.HACK=3)\n\n<a href="javascript:window.HACK=4">b</a>\n\n<iframe src="https://example.com"></iframe>\n\n<div style="position:fixed;inset:0">che</div>\n');
     await p.waitForTimeout(200); for (const t of ["a", "b"]) await p.locator(".trang a", { hasText: t }).first().click({ timeout: 1000 }).catch(() => {}); la("mã độc không chạy", await p.evaluate(() => [window.HACK ?? null, document.querySelectorAll(".trang iframe, .trang script").length, [...document.querySelectorAll(".tho *")].some((x) => getComputedStyle(x).position === "fixed")]), [null, 0, false]);
+  },
+  async mdx() {
+    const T = "D:\\Tai lieu\\bai.mdx", p = await trang(nguon_mdx, undefined, {}, T); await p.waitForSelector(".tp-khung");
+    la("mdx mở ra không đổi chữ", await chu(p), nguon_mdx); la("mdx không báo lỗi", await p.locator("#ch-loi").isVisible(), false);
+    la("thành phần hiện nội dung", await p.evaluate(() => [document.querySelector(".tp-tieu").textContent, document.querySelector(".tp-con li strong").textContent, document.querySelectorAll(".tp-bang tr").length, document.querySelectorAll(".tp-cay li").length, !!document.querySelector(".tp-trong"), getComputedStyle(document.querySelector(".tho-esm")).display]), ["Triết lý Tổ chức", "tính cấp bách", 2, 4, true, "none"]);
+    await p.screenshot({ path: `${ra}/13_mdx_doc.png` }); await p.evaluate(() => (document.querySelector("#khung-soan").scrollTop = 640)); await p.waitForTimeout(120); await p.screenshot({ path: `${ra}/14_mdx_doc_duoi.png` });
+    await p.keyboard.press("Control+f"); await p.keyboard.type("cap bach"); await p.waitForTimeout(80); la("tìm thấy chữ trong thành phần", await p.locator(".tho-jsx.thay").count(), 1); await p.keyboard.press("Escape");
+    await p.keyboard.press("Control+2"); await dat_tro(p, "Đoạn mở có "); await p.keyboard.type("a<b {c} "); la("gõ < và { trong mdx được thoát", khac(nguon_mdx, await chu(p))[1][0].startsWith("Đoạn mở có a\\<b \\{c} <mark data-type=\"ai\">thẻ màu</mark>")); for (let i = 0; i < 9 && (await chu(p)) !== nguon_mdx; i++) await p.keyboard.press("Control+z"); la("hoàn tác hết trong mdx", await chu(p), nguon_mdx);
+    await dat_tro(p, "Đoạn mở", true); await p.click('#thanh [title="Màu chữ"]'); await p.click('.o-mau [title="Đỏ"]'); la("màu chữ viết kiểu JSX", (await chu(p)).includes('<span style={{ color: "#c0392b" }}>Đoạn mở</span> có')); la("màu chữ hiện ra", await p.evaluate(() => getComputedStyle([...document.querySelectorAll(".trang span")].find((x) => x.textContent === "Đoạn mở")).color), "rgb(192, 57, 43)"); await p.keyboard.press("Control+z");
+    await p.locator(".tho-jsx").first().dblclick(); la("nháy đúp để sửa thành phần", await p.locator(".hop h2").textContent(), "Thành phần InfoRow"); await p.locator(".hop textarea").fill('<InfoRow title="Mới">\n  chữ\n'); await p.locator(".hop .chinh").click(); await p.waitForTimeout(80); la("thẻ sai thì chưa nhận", (await p.locator(".hop p").textContent()).startsWith("Chưa đúng cú pháp")); await p.locator(".hop textarea").fill('<InfoRow title="Mới">\n  chữ\n</InfoRow>'); await p.locator(".hop .chinh").click(); await p.waitForTimeout(80); la("sửa thành phần chỉ đổi đúng khối đó", khac(nguon_mdx, await chu(p))[1], ['<InfoRow title="Mới">', "  chữ"]);
+    await p.keyboard.press("Control+z"); await p.keyboard.press("Control+3"); await p.waitForTimeout(150); const truoc = await p.locator(".tp-khung").count();
+    await p.evaluate(() => { const v = __app.ma, i = v.state.doc.toString().indexOf("<SoDoDong"); v.focus(); v.dispatch({ selection: { anchor: i } }); }); await p.keyboard.type("<Moi"); await p.waitForTimeout(700); la("gõ dở thẻ: báo dòng sai, bản định dạng chờ", [await p.locator("#ch-loi").isVisible(), await p.locator(".tp-khung").count()], [true, truoc]);
+    await p.screenshot({ path: `${ra}/15_mdx_dang_go.png` }); await p.keyboard.type(' title="Khung mới" />\n\n'); await p.waitForTimeout(700); la("gõ xong thẻ: hiện khung", [await p.locator("#ch-loi").isVisible(), await p.locator(".tp-tieu", { hasText: "Khung mới" }).count()], [false, 1]);
+    await p.keyboard.type("<Hong"); await p.waitForTimeout(500); const s1 = await chu(p); await dat_tro(p, "Mục một"); await p.keyboard.type("!"); const s2 = await chu(p); la("tệp đang sai vẫn không mất chữ đã gõ ở mã", [s2.includes("<Hong"), s2.length - s1.length], [true, 1]);
+    const h = await trang("a\n\n<A>\n\nb\n", undefined, {}, T); la("mở tệp mdx sai cú pháp vẫn đọc được", [await h.textContent("#ch-loi") === "MDX sai cú pháp ở dòng 3", (await h.textContent(".trang")).includes("b"), await chu(h)], [true, true, "a\n\n<A>\n\nb\n"]);
+    const t = await trang(nguon_mdx, undefined, { chu_de: "toi" }, T); await t.waitForSelector(".tp-khung"); await t.evaluate(() => (document.querySelector("#khung-soan").scrollTop = 420)); await t.waitForTimeout(120); await t.screenshot({ path: `${ra}/16_mdx_toi.png` });
+    const x = await trang('<div style={{ position: "fixed", inset: 0 }} onClick={() => { window.HACK = 1 }} className="phu">che</div>\n\n<A title="<img src=x onerror=window.HACK=2><b class=phu>k</b>" />\n\n<a href="javascript:window.HACK=3">z</a>\n', undefined, {}, T); await x.waitForTimeout(200); la("mã trong mdx không chạy, không mượn được kiểu của ứng dụng", await x.evaluate(() => [window.HACK ?? null, document.querySelectorAll(".trang .phu").length, [...document.querySelectorAll(".tho *")].some((e) => getComputedStyle(e).position === "fixed")]), [null, 0, false]);
+  },
+  async mau() {
+    const p = await trang(); await p.waitForSelector(".co-hinh"); const m = () => p.evaluate(() => [getComputedStyle(document.querySelector(".trang h1")).color, getComputedStyle(document.body).backgroundColor, document.querySelector(".so-do svg").outerHTML.includes(getComputedStyle(document.documentElement).getPropertyValue("--nhan").trim())]);
+    const goc_ = await m(); await p.click("#nut-them-nua"); la("tám màu sẵn và một ô tự chọn", await p.locator(".o-nhan > *").count(), 9); await p.click('.o-nhan [title="Xanh lá"]'); await p.waitForTimeout(900); const la_ = await m(); la("đổi màu cả chữ, nền và sơ đồ", [la_[0] !== goc_[0], la_[1] !== goc_[1], la_[2]], [true, true, true]); await p.screenshot({ path: `${ra}/17_mau_xanh_la.png` });
+    await p.evaluate(() => { const o = document.querySelector(".o-nhan input"); o.focus(); window.dispatchEvent(new Event("blur")); }); la("mở bảng màu hệ thống không mất menu", await p.locator(".o-nhan").count(), 1); await p.evaluate(() => { const o = document.querySelector(".o-nhan input"); o.value = "#ffd400"; o.dispatchEvent(new Event("input")); }); await p.waitForTimeout(700); la("màu tự chọn được nhớ", await p.evaluate(() => JSON.parse(localStorage.cai_dat).mau), "#ffd400"); await p.screenshot({ path: `${ra}/18_mau_vang.png` });
+    await p.click('.o-nhan [title="Mực tím"]'); await p.waitForTimeout(900); la("trở về màu gốc", await m(), goc_);
+    const t = await trang(nguon, undefined, { chu_de: "toi", mau: "#b4540f" }); await t.waitForSelector(".co-hinh"); await t.click("#nut-them-nua"); await t.screenshot({ path: `${ra}/19_mau_cam_toi.png` });
   },
   async nang() {
     const than = nguon.split("---\n").slice(2).join("---\n").replace(/```mermaid[\s\S]*?```/, "").replace(/\[\^1\](: .*)?/g, ""), to = than.repeat(Math.ceil(260000 / than.length)); const t = Date.now(); const p = await trang(to); const mo = Date.now() - t; await p.keyboard.press("Control+2"); await p.waitForTimeout(500); await dat_tro(p, "Cấp hai");

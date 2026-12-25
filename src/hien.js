@@ -18,12 +18,12 @@ const mau_loai = { sang: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4",
 
 export async function veSoDo(value) {
   const cd = document.documentElement.dataset.chuDe;
-  const khoa = `${cd} ${value}`;
+  const mau = `${cd} ${bien("--nhan")}`, khoa = `${mau} ${value}`;
   if (kho_so_do.has(khoa)) return kho_so_do.get(khoa);
   mermaid ??= import("mermaid").then((m) => m.default);
   const m = await mermaid;
-  if (chu_de_so_do !== cd) {
-    chu_de_so_do = cd;
+  if (chu_de_so_do !== mau) {
+    chu_de_so_do = mau;
     const loai = {};
     mau_loai[cd].forEach((c, i) => { loai[`pie${i + 1}`] = c; loai[`cScale${i}`] = c; loai[`cScaleLabel${i}`] = "#1a1a1a"; loai[`git${i}`] = c; });
     const chu = bien("--chu"), nen = bien("--nen-phu"), vien = bien("--vien-dam"), nhan = bien("--nhan"), giay = bien("--giay");
@@ -38,9 +38,10 @@ export async function veSoDo(value) {
   return svg;
 }
 
-/** Hiện HTML trong tài liệu: đã lọc mã chạy, biểu mẫu, kiểu trang. */
-export function veHtml(el, value, dir) {
-  const f = DOMPurify.sanitize(value, { RETURN_DOM_FRAGMENT: true, FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "iframe", "object", "embed", "link", "meta"], FORBID_ATTR: ["id", "class", "srcset"] });
+/** Hiện HTML trong tài liệu: đã lọc mã chạy, biểu mẫu, kiểu trang. `khung`: giữ lớp tp-… do mdx.js đặt. */
+export function veHtml(el, value, dir, khung) {
+  const f = DOMPurify.sanitize(value, { RETURN_DOM_FRAGMENT: true, FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "iframe", "object", "embed", "link", "meta"], FORBID_ATTR: ["id", "srcset", ...(khung ? [] : ["class"])] });
+  if (khung) f.querySelectorAll("[class]").forEach((x) => { x.className = [...x.classList].filter((l) => l.startsWith("tp-")).join(" "); });
   f.querySelectorAll("[style]").forEach((x) => { if (/position|url\(|z-index/i.test(x.getAttribute("style"))) x.removeAttribute("style"); });
   f.querySelectorAll("img").forEach((x) => { const u = diaChiAnh(x.getAttribute("src"), dir); if (u) x.src = u; else x.removeAttribute("src"); });
   el.replaceChildren(f);
